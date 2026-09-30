@@ -41,7 +41,7 @@ export function renderAbout(root: HTMLElement): void {
       </section>
 
       <footer class="about-footer">hush.md · no accounts, no tracking, nothing readable on the server.<br>
-        Made by <a href="https://github.com/audrum" rel="author">Andres Bolivar</a> · <a href="https://github.com/audrum/hush-md">open source, MIT</a></footer>
+        Made by <a href="https://andresbolivar.me" rel="author">Andres Bolivar</a> · <a href="https://github.com/audrum/hush-md">open source, MIT</a></footer>
     </div></div>`;
   wireThemeToggle(root);
 }
