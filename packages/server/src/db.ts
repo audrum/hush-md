@@ -42,6 +42,11 @@ export function openDb(path: string): Db {
   )`);
   db.exec("CREATE INDEX IF NOT EXISTS idx_short_expires ON short_links(expires_at)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_short_doc ON short_links(doc_id)");
+  db.exec(`CREATE TABLE IF NOT EXISTS daily_stats (
+    day TEXT PRIMARY KEY,
+    docs_created INTEGER NOT NULL DEFAULT 0,
+    doc_views INTEGER NOT NULL DEFAULT 0
+  )`);
   return db;
 }
 
@@ -146,4 +151,22 @@ export function bindSecrets(db: Db, ids: string[], docId: string, docExpiresAt: 
   let bound = 0;
   for (const id of ids) bound += stmt.run(docId, docExpiresAt, id).changes;
   return bound;
+}
+
+// ---- usage counter: aggregate counts per UTC day, nothing else. No ids,
+// IPs or tokens, so it can outlive the documents it counts. ----
+
+export type DailyCounter = "docs_created" | "doc_views";
+export interface DailyStat { day: string; docsCreated: number; docViews: number }
+
+export function bumpDaily(db: Db, counter: DailyCounter, now = Date.now()): void {
+  const day = new Date(now).toISOString().slice(0, 10);
+  db.prepare(`INSERT INTO daily_stats (day, ${counter}) VALUES (?, 1)
+              ON CONFLICT(day) DO UPDATE SET ${counter} = ${counter} + 1`).run(day);
+}
+
+export function getDailyStats(db: Db): DailyStat[] {
+  return (db.prepare("SELECT day, docs_created, doc_views FROM daily_stats ORDER BY day").all() as
+    { day: string; docs_created: number; doc_views: number }[])
+    .map((r) => ({ day: r.day, docsCreated: r.docs_created, docViews: r.doc_views }));
 }
