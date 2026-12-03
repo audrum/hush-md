@@ -5,7 +5,7 @@ import { sep } from "node:path";
 import { toB64url, fromB64url, randomBytes, hashToken } from "@hush/envelope";
 import {
   type Db, createDoc, getDoc, deleteDoc, bumpViewCount, updateSnapshot, deleteExpired,
-  createSecret, burnSecret, bindSecrets, createShortLink, getShortLink,
+  createSecret, burnSecret, bindSecrets, createShortLink, getShortLink, bumpDaily,
 } from "./db.ts";
 
 const EXPIRES_MIN = 60, EXPIRES_MAX = 7776000, EXPIRES_DEFAULT = 604800;
@@ -126,6 +126,7 @@ export function buildApp(db: Db, staticDir?: string, opts: BuildOpts = {}): Fast
     const expiresAt = Date.now() + expiresIn * 1000;
     createDoc(db, { id, snapshot, wrappedKey, kdfSalt, editTokenHash, expiresAt, maxViews });
     if (secretIds.length > 0) bindSecrets(db, secretIds, id, expiresAt);
+    bumpDaily(db, "docs_created");
     return reply.code(201).send({ id });
   });
 
@@ -206,6 +207,7 @@ export function buildApp(db: Db, staticDir?: string, opts: BuildOpts = {}): Fast
     let burnAfterServe = false;
     if (!isEditor) {
       const views = bumpViewCount(db, id);
+      bumpDaily(db, "doc_views");
       if (doc.maxViews !== null && views >= doc.maxViews) burnAfterServe = true;
     }
     const payload = {
