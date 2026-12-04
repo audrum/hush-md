@@ -1,0 +1,75 @@
+# hush.md
+
+> Share markdown that keeps quiet. hush.md is end-to-end encrypted markdown sharing with expiring links. No accounts, no tracking, nothing readable on the server.
+
+Source: https://hush.md. A shorter index is at https://hush.md/llms.txt. Source code (MIT): https://github.com/audrum/hush-md. Made by Andres Bolivar (https://andresbolivar.me).
+
+Write a markdown document in a split-pane editor, hit **Share**, and get two links: an edit link and a read-only view link. The document is encrypted in your browser before anything leaves it, and it deletes itself on the schedule you pick.
+
+## A note for AI agents
+
+The key that decrypts a document lives in the URL fragment (`#k=...`). Fetching a hush.md document link server-side returns only the web app, never the document, and the server holds nothing it can decrypt. To read a shared document, it has to be opened in a browser that runs the page's JavaScript, or the person who shared it has to paste the text.
+
+## Features
+
+- **End-to-end encrypted**: AES-256-GCM in the browser via WebCrypto. The key travels in the URL fragment (`#k=...`), which browsers never send to servers.
+- **Expiring links**: presets of 1 hour, 1 day, 7 days (default) and 30 days, or any custom duration from 1 minute to 90 days. Expiry means deleted from disk, enforced on read, at boot, and by a background sweep.
+- **View limits**: a document can self-destruct after N views (1, 3, 10, 25, or a custom number). The Nth reader gets it; the next one gets nothing.
+- **Password protection**: an optional password is mixed into the key derivation (PBKDF2-SHA-256, 600,000 iterations), so the link alone isn't enough. There is no server-side "has password" flag: protected and plain documents are indistinguishable to the server.
+- **Burn-once secrets**: drop an API key or password into a document as a secret; it is encrypted with its own fresh key and can be revealed exactly once. Everyone after sees only when it was taken.
+- **Edit links vs view links**: the edit capability is a separate token, enforced server-side, not a hidden button.
+- **Live split-pane editor**: CodeMirror 6 with a GitHub-flavored markdown preview (tables, task lists, code), light and dark themes, editor/split/preview layouts, a draggable divider and synchronized scrolling.
+- **Maths and diagrams**: LaTeX via KaTeX (`$inline$`, `$$display$$`) and Mermaid diagrams from `mermaid` code fences, both rendered in the browser from the same encrypted text. They load only when a document uses them.
+- **Callouts**: Obsidian-style `> [!warning] Title` blocks across all thirteen kinds, each with its own icon.
+- **Document outline**: a collapsible panel of the document's headings, click to jump. Read-only readers get it too.
+- **`.md` download**: available from the editor before sharing too, so keeping a document entirely local is a first-class path.
+- **Self-contained HTML export**: one file with fonts, diagrams and maths embedded. No reference back to hush.md, so it opens with no network.
+- **QR codes**: optional, per link, generated locally. Pairs with short links.
+- **No accounts**: a document and its link are the entire relationship.
+
+## How it works
+
+1. **Write**: the document lives in your browser. Nothing is sent while you type.
+2. **Share**: the client generates a random content key, link key and edit token, encrypts the document, wraps the content key, and uploads only ciphertext. The link it hands you carries the keys in the fragment.
+3. **Open**: a recipient's browser fetches the ciphertext, derives the wrapping key from the fragment, unwraps, decrypts and renders. A wrong link means decryption fails; there is no password reset because there is nothing to reset.
+4. **Hush**: at expiry the ciphertext is deleted. Links to deleted documents are indistinguishable from links that never existed.
+
+## Security model
+
+The server is a blind relay and blob store. What it stores per document:
+
+| Stored | Meaning |
+|---|---|
+| Ciphertext snapshot | The document, AES-256-GCM encrypted client-side |
+| Wrapped content key | The document key, itself encrypted with a key derived (PBKDF2-SHA-256, 600,000 iterations) from the link key |
+| KDF salt | Public |
+| SHA-256 of the edit token | Lets the server verify editors without being able to become one |
+| Creation and expiry timestamps, view counters | Scheduling metadata |
+| Burn-once secret blobs | Each encrypted client-side with its own key (carried inside the encrypted document, never sent); burned rows keep only a timestamp |
+
+The link key and content key exist only in URL fragments and browser memory. The server cannot read a document, and a database leak yields ciphertext plus hashes.
+
+**What the server does see**: request IPs and timing, document sizes, and view counts. Request logs redact document IDs.
+
+**The standard web end-to-end caveat applies**: the encryption is only as trustworthy as the JavaScript the server delivers. If your threat model includes the operator, self-host it; the published code is the code that ships.
+
+Hardening in place: strict Content Security Policy, HSTS, per-IP rate limits, a storage budget guard, timing-safe token comparison, and DOMPurify over markdown-it (`html: false`) as the XSS boundary. Mermaid output is sanitized a second time on the way into the page.
+
+## Self-hosting
+
+Everything runs from one small container: Node, Fastify and SQLite, with the built client served statically.
+
+```sh
+docker build -t hush-md .
+docker run -p 8080:8080 -v hush_data:/data hush-md
+```
+
+Environment: `PORT` (default 8080), `DATA_DIR` (default `/data`), `STATIC_DIR` (set in the image). The public instance runs on a single 256 MB scale-to-zero Fly.io machine.
+
+## Coming next
+
+Live collaboration (an encrypted CRDT relay) and a CLI for sharing from the terminal. Everything else above is already live. Standing rule: if a feature would require the server to read your words, it doesn't ship.
+
+## License
+
+MIT.

@@ -1,0 +1,21 @@
+# hush.md
+
+> Share markdown that keeps quiet. hush.md is end-to-end encrypted markdown sharing with expiring links. Documents are encrypted in the browser before they leave it, the key travels in the URL fragment (which browsers never send to servers), and the server stores only ciphertext it cannot read. No accounts, no tracking.
+
+Write markdown in a split-pane editor, press Share, and get an edit link and a read-only view link. Links expire on a schedule (1 hour to 30 days, or a custom duration from 1 minute to 90 days) or after a set number of views; at expiry the ciphertext is deleted. Optional passwords, burn-once secrets, Mermaid diagrams, LaTeX maths, Obsidian-style callouts, `.md` download and self-contained HTML export. Free, open source (MIT) and self-hostable.
+
+Because the decryption key is in the link fragment, an AI agent or crawler that is given a hush.md link cannot read the document by fetching the URL: the server returns only the app, and decryption happens in the browser's JavaScript.
+
+## Pages
+
+- [Editor](https://hush.md/): Write a document and share it
+- [About](https://hush.md/about): Features, how it works, and what is coming next
+
+## Source
+
+- [Source code and README](https://github.com/audrum/hush-md): Security model, self-hosting with Docker, development setup
+
+## Optional
+
+- [Full description](https://hush.md/llms-full.txt): features, security model, how it works and self-hosting in one Markdown file
+- [Made by Andres Bolivar](https://andresbolivar.me)

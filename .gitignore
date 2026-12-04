@@ -3,3 +3,6 @@ dist/
 data/
 *.db
 .DS_Store
+
+# Working notes, never published
+docs/
